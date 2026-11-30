@@ -6,9 +6,10 @@ from PySide6.QtCore import QPointF, QPropertyAnimation, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
-    QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
+from core.export import is_export_stem
 from splash import _Panel
 from style import ACCENT_COLOR, ACCENT_LIGHT, DANGER_COLOR
 
@@ -221,6 +222,124 @@ class WhatsNewDialog(_Overlay):
         row.addWidget(label)
         row.addStretch(1)
         return row
+
+
+class ExportRenameDialog(_Overlay):
+    """Before export: items whose name is not a 7-digit number, each with a
+    field to rename it right away. Export goes on only once all are valid."""
+
+    WIDTH = 440
+
+    def __init__(self, parent: QWidget | None, items: list[tuple[str, str, str]], taken: set[str]):
+        """items: (current name, suggested stem, extension); taken: other
+        names in the folder (lower case) the new names must not clash with."""
+        super().__init__(parent)
+        self._taken = taken
+        self._rows: list[tuple[str, str, QLineEdit]] = []
+
+        body = QHBoxLayout()
+        body.setSpacing(16)
+        body.addWidget(_Icon("warning"), alignment=Qt.AlignTop)
+        texts = QVBoxLayout()
+        texts.setSpacing(6)
+        heading = QLabel("Název není 7místné číslo")
+        heading.setStyleSheet("font-size: 15px; font-weight: 700; color: #ffffff;")
+        texts.addWidget(heading)
+        message = QLabel("Do výstupu jde jen obálka pojmenovaná 7místným číslem. "
+                         + ("Přejmenujte ji tady a pošle se dál." if len(items) == 1
+                            else "Přejmenujte je tady a pošlou se dál."))
+        message.setWordWrap(True)
+        message.setFixedWidth(self.WIDTH - 56)
+        message.setStyleSheet("font-size: 13px; color: rgba(241, 240, 250, 200);")
+        texts.addWidget(message)
+        body.addLayout(texts, stretch=1)
+        self.content.addLayout(body)
+
+        list_widget = QWidget()
+        list_widget.setObjectName("Transparent")
+        rows = QVBoxLayout(list_widget)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(10)
+        for name, stem, ext in items:
+            old = QLabel(name)
+            old.setStyleSheet("font-size: 12px; color: rgba(241, 240, 250, 150);")
+            old.setFixedWidth(self.WIDTH)
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            edit = QLineEdit(stem)
+            edit.setMaxLength(64)
+            edit.setPlaceholderText("1234567")
+            edit.textChanged.connect(self._validate)
+            row.addWidget(edit, stretch=1)
+            if ext:
+                suffix = QLabel(ext)
+                suffix.setStyleSheet("font-size: 13px; color: rgba(241, 240, 250, 170);")
+                row.addWidget(suffix)
+            rows.addWidget(old)
+            rows.addLayout(row)
+            self._rows.append((name, ext, edit))
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        scroll.setWidget(list_widget)
+        list_widget.adjustSize()
+        limit = int((parent.window().height() if parent is not None else 700) * 0.5)
+        scroll.setFixedSize(self.WIDTH + 14, min(list_widget.sizeHint().height() + 4, limit))
+        self.content.addWidget(scroll)
+
+        self._error = QLabel()
+        self._error.setStyleSheet(f"font-size: 12px; color: {DANGER_COLOR};")
+        self.content.addWidget(self._error)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addStretch(1)
+        buttons.addWidget(self._button("Zrušit", self.reject))
+        self._confirm = self._button("Přejmenovat a odeslat", self.accept, "PrimaryButton")
+        self._confirm.setDefault(True)
+        buttons.addWidget(self._confirm)
+        self.content.addLayout(buttons)
+
+        self._validate()
+        if self._rows:
+            first = self._rows[0][2]
+            first.setFocus()
+            first.selectAll()
+
+    def _validate(self) -> None:
+        error = ""
+        seen: set[str] = set()
+        for _name, ext, edit in self._rows:
+            stem = edit.text().strip()
+            new = (stem + ext).lower()
+            ok = is_export_stem(stem)
+            if not ok:
+                error = error or "Název musí být přesně 7 číslic."
+            elif new in seen or new in self._taken:
+                ok = False
+                error = error or f"Název {stem + ext} už ve složce je."
+            seen.add(new)
+            edit.setStyleSheet("" if ok else f"border-color: {DANGER_COLOR};")
+        self._error.setText(error)
+        self._error.setVisible(bool(error))
+        self._confirm.setEnabled(not error)
+
+    def accept(self) -> None:
+        if self._confirm.isEnabled():
+            super().accept()
+
+    def renames(self) -> dict[str, str]:
+        """old name -> new name."""
+        return {name: edit.text().strip() + ext for name, ext, edit in self._rows}
+
+
+def rename_for_export(parent: QWidget | None, items: list[tuple[str, str, str]],
+                      taken: set[str]) -> dict[str, str] | None:
+    dialog = ExportRenameDialog(parent, items, taken)
+    return dialog.renames() if dialog.exec() == QDialog.Accepted else None
 
 
 def information(parent: QWidget | None, title: str, text: str) -> None:

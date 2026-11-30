@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 
 from PySide6.QtCore import QThread, Signal
@@ -16,6 +17,25 @@ def unique_path(folder: str, filename: str) -> str:
         path = os.path.join(folder, f"{stem} ({n}){ext}")
         n += 1
     return path
+
+
+# Covers go to the output only under their 7-digit number, e.g. 1234567.jpg.
+_EXPORT_STEM = re.compile(r"\d{7}")
+
+
+def is_export_stem(stem: str) -> bool:
+    return bool(_EXPORT_STEM.fullmatch(stem))
+
+
+def split_name(name: str, is_dir: bool) -> tuple[str, str]:
+    """(stem, extension); a folder has no extension."""
+    return (name, "") if is_dir else os.path.splitext(name)
+
+
+def suggested_stem(stem: str) -> str:
+    """The 7-digit number already somewhere in the name, else the name itself."""
+    found = re.search(r"(?<!\d)\d{7}(?!\d)", stem)
+    return found.group(0) if found else stem
 
 
 def same_folder(a: str, b: str) -> bool:

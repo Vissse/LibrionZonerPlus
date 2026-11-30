@@ -34,11 +34,11 @@ from core.updater import (
 )
 from splash import SplashScreen
 from preview import PreviewDialog
-from dialogs import confirm, information, toast, warning, whats_new
+from dialogs import confirm, information, rename_for_export, toast, warning, whats_new
 from core.changelog import history
 from core.undo import UndoStack, UndoStep
 from core.state import FolderState, OPERATION_DESCRIPTIONS, OPERATION_LABELS
-from core.export import ExportWorker, same_folder, unique_path
+from core.export import ExportWorker, is_export_stem, same_folder, split_name, suggested_stem, unique_path
 from sidebar import SidebarPanel, glass_shadow
 from core.watcher import FolderWatcher
 from style import (
@@ -1213,6 +1213,9 @@ class MainWindow(QMainWindow):
         if same_folder(self.export_folder, self.folder):
             information(self, "Stejná složka", "Cílová složka je stejná jako zdrojová.")
             return
+        selected = self._ensure_export_names(selected)
+        if not selected:
+            return
 
         self._export_errors = []
         self._export_count = 0
@@ -1222,6 +1225,35 @@ class MainWindow(QMainWindow):
         self.export_worker.progress.connect(self._on_file_exported)
         self.export_worker.finished_all.connect(self._on_export_finished)
         self.export_worker.start()
+
+    def _ensure_export_names(self, selected: list[str]) -> list[str]:
+        """Only items named by a 7-digit number go to the output; the others
+        can be renamed in a dialog first. The (renamed) list, or [] to stop."""
+        is_dir = {name: os.path.isdir(os.path.join(self.folder, name)) for name in selected}
+        wrong = [name for name in selected if not is_export_stem(split_name(name, is_dir[name])[0])]
+        if not wrong:
+            return selected
+        items = []
+        for name in wrong:
+            stem, ext = split_name(name, is_dir[name])
+            items.append((name, suggested_stem(stem), ext))
+        taken = {n.lower() for n in os.listdir(self.folder)} - {n.lower() for n in wrong}
+        renames = rename_for_export(self, items, taken)
+        if renames is None:
+            return []
+        result = []
+        for name in selected:
+            new = renames.get(name, name)
+            if new != name:
+                try:
+                    os.rename(os.path.join(self.folder, name), os.path.join(self.folder, new))
+                except OSError as exc:
+                    warning(self, "Přejmenování selhalo", f"{name}: {exc}")
+                    return []
+                if self.state:
+                    self.state.rename(name, new)
+            result.append(new)
+        return result
 
     def _on_file_exported(self, filename: str, success: bool, info: str) -> None:
         if success:
