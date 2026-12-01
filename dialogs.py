@@ -242,10 +242,11 @@ class ExportRenameDialog(_Overlay):
         body.addWidget(_Icon("warning"), alignment=Qt.AlignTop)
         texts = QVBoxLayout()
         texts.setSpacing(6)
-        heading = QLabel("Název není 7místné číslo")
+        heading = QLabel("Název není 7místné číslo ani ICK")
         heading.setStyleSheet("font-size: 15px; font-weight: 700; color: #ffffff;")
         texts.addWidget(heading)
-        message = QLabel("Do výstupu jde jen obálka pojmenovaná 7místným číslem. "
+        message = QLabel("Do výstupu jde jen obálka pojmenovaná 7místným číslem (1234567) "
+                         "nebo ICK (1234567_112458). "
                          + ("Přejmenujte ji tady a pošle se dál." if len(items) == 1
                             else "Přejmenujte je tady a pošlou se dál."))
         message.setWordWrap(True)
@@ -291,6 +292,8 @@ class ExportRenameDialog(_Overlay):
         self.content.addWidget(scroll)
 
         self._error = QLabel()
+        self._error.setWordWrap(True)
+        self._error.setFixedWidth(self.WIDTH)
         self._error.setStyleSheet(f"font-size: 12px; color: {DANGER_COLOR};")
         self.content.addWidget(self._error)
 
@@ -317,7 +320,7 @@ class ExportRenameDialog(_Overlay):
             new = (stem + ext).lower()
             ok = is_export_stem(stem)
             if not ok:
-                error = error or "Název musí být přesně 7 číslic."
+                error = error or "Název musí být 7 číslic, případně podtržítko a další číslice (ICK)."
             elif new in seen or new in self._taken:
                 ok = False
                 error = error or f"Název {stem + ext} už ve složce je."

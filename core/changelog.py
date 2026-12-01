@@ -7,6 +7,10 @@ can now do, not how it is implemented), and bump CURRENT_VERSION to match.
 from __future__ import annotations
 
 CHANGELOG: list[tuple[str, list[str]]] = [
+    ("1.3.5", [
+        "Do výstupu teď projde i obálka pojmenovaná jako ICK – 7místné číslo, "
+        "podtržítko a další číslice (např. 1234567_112458.jpg).",
+    ]),
     ("1.3.4", [
         "Do výstupu jde jen obálka pojmenovaná 7místným číslem (např. 1234567.jpg). "
         "Když název nesedí, aplikace ji před odesláním nabídne rovnou přejmenovat.",
