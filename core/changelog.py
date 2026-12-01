@@ -7,12 +7,15 @@ can now do, not how it is implemented), and bump CURRENT_VERSION to match.
 from __future__ import annotations
 
 CHANGELOG: list[tuple[str, list[str]]] = [
+    ("1.3.6", [
+        "Upřesněné texty: ICK je 7místné číslo, za kterým může být podtržítko a další číslice.",
+    ]),
     ("1.3.5", [
-        "Do výstupu teď projde i obálka pojmenovaná jako ICK – 7místné číslo, "
+        "Do výstupu teď projde i obálka, kde je za 7místným číslem (ICK) "
         "podtržítko a další číslice (např. 1234567_112458.jpg).",
     ]),
     ("1.3.4", [
-        "Do výstupu jde jen obálka pojmenovaná 7místným číslem (např. 1234567.jpg). "
+        "Do výstupu jde jen obálka pojmenovaná 7místným číslem (ICK), např. 1234567.jpg. "
         "Když název nesedí, aplikace ji před odesláním nabídne rovnou přejmenovat.",
     ]),
     ("1.3.3", [

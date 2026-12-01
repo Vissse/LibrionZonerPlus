@@ -19,8 +19,9 @@ def unique_path(folder: str, filename: str) -> str:
     return path
 
 
-# Covers go to the output only under their 7-digit number, e.g. 1234567.jpg,
-# or as an ICK: the number, an underscore and any digits, e.g. 1234567_112458.
+# Covers go to the output only under their 7-digit number (ICK), e.g.
+# 1234567.jpg, optionally followed by an underscore and any digits, e.g.
+# 1234567_112458.jpg.
 _EXPORT_STEM = re.compile(r"\d{7}(_\d+)?")
 
 
@@ -34,7 +35,7 @@ def split_name(name: str, is_dir: bool) -> tuple[str, str]:
 
 
 def suggested_stem(stem: str) -> str:
-    """The 7-digit number (with its ICK part) already somewhere in the name,
+    """The 7-digit number (with its _digits part) already somewhere in the name,
     else the name itself."""
     found = re.search(r"(?<!\d)\d{7}(_\d+)?(?!\d)", stem)
     return found.group(0) if found else stem
